@@ -1,2 +1,21 @@
+# Lingkungan Python
 /env
-/__pycache__
+myenv/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editor / sistem operasi
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Secret lokal
+.env
+
+# Artefak model lokal baru (model lama yang sudah terlacak tidak terpengaruh)
+*.joblib
+*.pkl
