@@ -19,6 +19,8 @@ Thumbs.db
 # Artefak model lokal baru (model lama yang sudah terlacak tidak terpengaruh)
 *.joblib
 *.pkl
+
+# Pagar secret tambahan (audit 2026-12-31)
 .env.*
 !.env.example
 *.pem
