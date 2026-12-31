@@ -19,3 +19,9 @@ Thumbs.db
 # Artefak model lokal baru (model lama yang sudah terlacak tidak terpengaruh)
 *.joblib
 *.pkl
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+credentials*.json
