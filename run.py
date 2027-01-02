@@ -5,7 +5,7 @@ from sklearn import svm
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score
 import joblib
-import pickle
+import hashlib
 
 # Fungsi untuk memuat gambar dari folder
 def load_images(folder_path, label, image_size=(128, 128)):
@@ -75,9 +75,22 @@ if accuracy > 0.7:
     joblib.dump(svm_model, model_path)
     print(f"Model SVM disimpan sebagai {model_path}")
 
-# Memuat model SVM jika sudah ada
-if os.path.isfile(model_filename):
-    svm_model = joblib.load(model_filename)
+# Memuat model SVM hanya dari direktori aplikasi dan sesudah hash cocok.
+# joblib berbasis pickle: berkas model tak tepercaya bisa menjalankan kode
+# arbitrer saat dimuat, jadi jangan pernah memuat dari direktori kerja
+# atau tanpa verifikasi integritas (audit #7).
+script_directory = os.path.dirname(os.path.abspath(__file__))
+model_path = os.path.join(script_directory, model_filename)
+hash_path = model_path + ".sha256"
+if os.path.isfile(model_path):
+    expected = open(hash_path, encoding="utf-8").read().split()[0].strip()
+    digest = hashlib.sha256()
+    with open(model_path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != expected:
+        raise SystemExit("Hash model tidak cocok; model tidak dimuat.")
+    svm_model = joblib.load(model_path)
 
 # Memuat gambar dari folder pengujian (folder_test)
 folder_test = "folder_test"
