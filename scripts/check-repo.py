@@ -25,6 +25,7 @@ if bad:
     print("Berkas terlarang:", ", ".join(sorted(bad))); sys.exit(1)
 # Sintaks Python statis tanpa menjalankan aplikasi.
 import py_compile
-for src in ["run.py", "test.py", "upload_image.py"]:
+for src in ["run.py", "gui_klasifikasi.py", "upload_image.py",
+            "klasifikasi.py", "tests/test_klasifikasi.py"]:
     py_compile.compile(str(root / src), doraise=True)
 print("check-repo ok:", len(required), "berkas wajib ada, nama secret bersih, sintaks Python ok")

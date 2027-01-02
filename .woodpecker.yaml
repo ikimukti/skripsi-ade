@@ -3,3 +3,4 @@ steps:
     image: python:3.12@sha256:6a5147c10864953ec4f0bfb231392018cf6eef451f6226a1355f8009864d4a31
     commands:
       - python3 scripts/check-repo.py
+      - python3 -m unittest discover -s tests -v

@@ -1,93 +1,110 @@
+"""Pratinjau segmentasi citra (Tkinter).
+
+Mengimpor modul ini tidak membuka jendela (issue #18); GUI hanya
+berjalan lewat main(). Segmentasi memakai preprocessing bersama yang
+sama persis dengan pelatihan (threshold adaptif MEAN, issue #6) dan
+hasil segmentasi benar-benar ditampilkan.
+"""
+import os
 import tkinter as tk
-from tkinter import filedialog
-from PIL import Image, ImageTk
-import cv2
+from tkinter import filedialog, messagebox
 
-def browse_image():
-    global image_path
-    image_path = filedialog.askopenfilename(filetypes=[("Image files", "*.png *.jpg *.jpeg *.gif *.bmp")])
-    if image_path:
-        display_images()
+import klasifikasi
 
-def display_images():
-    global image_path
+FILETYPES = [("Berkas gambar", "*.png *.jpg *.jpeg *.gif *.bmp *.webp"),
+             ("Semua berkas", "*.*")]
+DEFAULT_IMAGE = os.path.join(klasifikasi.BASE_DIR, "default_image.png")
 
-    # Load the image using OpenCV for image processing
-    cv_image = cv2.imread(image_path, 0)  # Load image in grayscale
 
-    # Create a PIL image from the original image
-    original_image = Image.open(image_path)
-    original_image = original_image.resize((200, 200))
-    original_photo = ImageTk.PhotoImage(original_image)
+class AplikasiSegmentasi:
+    def __init__(self, root):
+        self.root = root
+        self.image_path = None
+        root.title("Aplikasi Segmentasi Citra")
+        root.minsize(480, 420)
+        root.columnconfigure(0, weight=1)
+        root.columnconfigure(1, weight=1)
+        root.rowconfigure(1, weight=1)
 
-    image_label.config(image=original_photo)
-    image_label.image = original_photo
+        tk.Label(root, text="Aplikasi Segmentasi Citra",
+                 font=("Helvetica", 16)).grid(row=0, column=0, columnspan=2)
 
-    label_gambar_asli.config(text="Gambar Asli")
-    label_segmentasi.config(text="Segmentasi Citra")
+        self.label_asli = tk.Label(root)
+        self.label_asli.grid(row=1, column=0, sticky="nsew")
+        self.label_segmentasi = tk.Label(root)
+        self.label_segmentasi.grid(row=1, column=1, sticky="nsew")
+        tk.Label(root, text="Gambar Asli",
+                 font=("Helvetica", 12)).grid(row=2, column=0)
+        tk.Label(root, text="Segmentasi Citra",
+                 font=("Helvetica", 12)).grid(row=2, column=1)
+        self._placeholder(self.label_asli)
+        self._placeholder(self.label_segmentasi)
 
-def segment_image():
-    global image_path
+        bar = tk.Frame(root)
+        bar.grid(row=3, column=0, columnspan=2)
+        tk.Button(bar, text="Unggah Gambar",
+                  command=self.browse_image).grid(row=0, column=0)
+        self.tombol_segmentasi = tk.Button(
+            bar, text="Segmentasi", command=self.segment_image,
+            state="disabled")
+        self.tombol_segmentasi.grid(row=0, column=1)
 
-    # Load the image using OpenCV for image processing
-    cv_image = cv2.imread(image_path, 0)  # Load image in grayscale
+    def _placeholder(self, label):
+        from PIL import Image, ImageTk
 
-    # Apply adaptive thresholding
-    segmented_image = cv2.adaptiveThreshold(cv_image, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 11, 2)
+        if os.path.isfile(DEFAULT_IMAGE):
+            gambar = Image.open(DEFAULT_IMAGE).resize((200, 200))
+        else:
+            gambar = Image.new("RGB", (200, 200), "white")
+        foto = ImageTk.PhotoImage(gambar)
+        label.config(image=foto)
+        label.image = foto
 
-    # Create a PIL image from the segmented image
-    segmented_image = Image.fromarray(segmented_image)
-    segmented_image = segmented_image.resize((200, 200))
-    segmented_photo = ImageTk.PhotoImage(segmented_image)
+    def browse_image(self):
+        path = filedialog.askopenfilename(filetypes=FILETYPES)
+        if not path:
+            return  # dibatalkan: state lama tidak berubah (issue #5)
+        from PIL import Image, ImageTk
 
-    segmented_label.config(image=segmented_photo)
-    segmented_label.image = segmented_photo
+        try:
+            with Image.open(path) as gambar:
+                gambar.verify()
+            foto = ImageTk.PhotoImage(
+                Image.open(path).resize((200, 200)))
+        except Exception:
+            messagebox.showerror(
+                "Gambar tidak terbaca",
+                "Berkas itu bukan gambar yang bisa dibaca: %s" % path)
+            return
+        self.image_path = path
+        self.label_asli.config(image=foto)
+        self.label_asli.image = foto
+        self._placeholder(self.label_segmentasi)
+        self.tombol_segmentasi.config(state="normal")
 
-    label_gambar_asli.config(text="Gambar Asli")
-    label_segmentasi.config(text="Segmentasi Citra")
+    def segment_image(self):
+        if not self.image_path:
+            return
+        segmented = klasifikasi.load_image_file(self.image_path)
+        if segmented is None:
+            messagebox.showerror(
+                "Gambar tidak terbaca",
+                "Berkas itu bukan gambar yang bisa dibaca: %s"
+                % self.image_path)
+            return
+        from PIL import Image, ImageTk
 
-# Membuat jendela Tkinter
-root = tk.Tk()
-root.title("Aplikasi Segmentasi Citra")
-root.geometry("400x600")  # Mengatur ukuran jendela
+        foto = ImageTk.PhotoImage(
+            Image.fromarray(segmented).resize((200, 200)))
+        self.label_segmentasi.config(image=foto)
+        self.label_segmentasi.image = foto
 
-# Membuat judul aplikasi di tengah atas
-title_label = tk.Label(root, text="Aplikasi Segmentasi Citra", font=("Helvetica", 16))
-title_label.grid(row=0, column=0, columnspan=2)
 
-# Membuat frame untuk baris gambar
-image_frame = tk.Frame(root)
-image_frame.grid(row=1, column=0, columnspan=2)
+def main():
+    root = tk.Tk()
+    AplikasiSegmentasi(root)
+    root.mainloop()
 
-# Membuat latar belakang gambar default
-default_image = Image.new("RGB", (200, 200), "white")
-default_photo = ImageTk.PhotoImage(default_image)
 
-image_label = tk.Label(image_frame, image=default_photo)
-image_label.image = default_photo
-image_label.grid(row=0, column=0)
-
-# Membuat frame untuk tombol
-button_frame = tk.Frame(root)
-button_frame.grid(row=2, column=0, columnspan=2)
-
-# Membuat tombol unggah gambar
-upload_button = tk.Button(button_frame, text="Unggah Gambar", command=browse_image)
-upload_button.grid(row=0, column=0)
-
-# Membuat tombol untuk proses segmentasi
-segment_button = tk.Button(button_frame, text="Segmentasi", command=segment_image)
-segment_button.grid(row=1, column=0)
-
-# Membuat label untuk teks "Gambar Asli" dan "Segmentasi Citra"
-label_gambar_asli = tk.Label(image_frame, text="Gambar Asli", font=("Helvetica", 12))
-label_gambar_asli.grid(row=1, column=0)
-
-label_segmentasi = tk.Label(image_frame, text="Segmentasi Citra", font=("Helvetica", 12))
-label_segmentasi.grid(row=1, column=1)
-
-# Membuat label untuk gambar hasil segmentasi
-segmented_label = tk.Label(image_frame)
-segmented_label.grid(row=0, column=1)
-
-root.mainloop()
+if __name__ == "__main__":
+    main()
